@@ -56,7 +56,8 @@ function frame(active) {
   $('.lang').onclick=()=>{
     english=!english;
     try{localStorage.setItem('knu-omics-lang',t('ko','en'))}catch{}
-    render();
+    const filters=$('#query')?{year:$('#year').value,query:$('#query').value,strict:$('#directOnly').checked,person:$('#facultyFilter').value,subject:$('#subject').value}:null;
+    render(filters);
     $('.lang').focus({preventScroll:true});
   };
   $('#footer').innerHTML=`<div class="wrap">
@@ -74,7 +75,7 @@ function sectionHead(key,tag,heading) {
 }
 const fieldCards=()=>fields.map(f=>`<a href="#research/${f.id}" class="field-card">
     <img alt="" src="assets/${f.img}.webp" width="1672" height="941">
-    <div><span>${t(f.name[1],f.name[0])}</span><h3>${tx(f.name)}</h3></div>
+    <div><span>${t(f.short[1],f.short[0])}</span><h3>${tx(f.short)}</h3></div>
     ${icon('external')}
   </a>`).join('');
 const slideData = [
@@ -84,7 +85,7 @@ const slideData = [
   { img:'lab',top:'Research Areas', title:['분자에서 임상으로','From molecules to medicine'],
     text:['혈액과 소변 속 분자의 변화를 분석해 질병의 단서를 찾습니다.', 'We study molecular changes in blood and urine for clues to disease.'],nav:'research'},
   { img:'ai',top:'Publications', title:['데이터로 읽는 질병','Clinical data in focus'],
-    text:['다중오믹스와 의료영상, 인공지능 분야의 연구 논문을 소개합니다.', 'Explore our publications in multi-omics, medical imaging and artificial intelligence.'],nav:'publications'}
+    text:['대사체와 약물 반응, 종양과 미생물군, 의료영상과 AI를 연구합니다.', 'Browse studies of metabolism, cancer, microbial communities and medical imaging.'],nav:'publications'}
 ];
 let slide=0, timer;
 function showSlide() {
@@ -135,7 +136,7 @@ function home() {
   </section>
   <div class="updates"><div class="wrap split">
     <section>${sectionHead('publications',t('Publications','Publications'),t('대표 논문','Selected papers'))}
-      ${[papers[0],papers[1],papers[5]].map(p=>ext('https://pubmed.ncbi.nlm.nih.gov/'+p[6]+'/',`<div><span>${p[2]} &nbsp; / &nbsp; ${p[0]}</span><h3>${p[4]}</h3></div>`,'feature-row')).join('')}
+      ${['42763329','42666371','S3DM'].map(id=>papers.find(p=>p.id===id)).filter(Boolean).map(p=>ext('https://doi.org/'+p.doi,`<div><span>${escapeText(p.journal)} &nbsp; / &nbsp; ${p.y}</span><h3>${escapeText(t(p.ko,p.title))}</h3></div>`,'feature-row')).join('')}
     </section>
     <section>${sectionHead('news',t('News & Events','News & Events'),t('소식과 행사','Center news'))}
     ${news.slice(0,3).map(n=>`<a class="feature-row" href="#news/${n.id}"><div><span>${tx(n.type)} &nbsp; / &nbsp; ${n.date}</span><h3>${tx(n.title)}</h3></div>${icon('arrow')}</a>`).join('')}
@@ -164,7 +165,7 @@ function about(detail) {
     <div class="intro">
       <div>${eyebrow('Clinical Omics Center')}<h2>${t('임상에서 시작한 질문을<br>분자 수준에서 연구합니다.', 'Clinical questions,<br>molecular insights.')}</h2>
         <p>${t('경북대학교 의과대학 임상오믹스연구소는 기초의학과 임상의학 연구자가 함께 질병의 진단과 예측을 연구하는 곳입니다. 혈액과 소변에서 측정한 대사체와 지질체 정보를 임상 자료와 함께 분석합니다.', 'At the Clinical Omics Center of Kyungpook National University School of Medicine, basic scientists and clinicians study disease detection and prediction together. We analyze metabolic and lipid profiles in the context of clinical data.')}</p>
-        <p>${t('바이오 영상 연구로 쌓은 경험을 바탕으로 디지털 병리와 뇌영상, 의료 인공지능으로 연구 범위를 넓혀 왔습니다.', 'Building on our work in biomedical imaging, we have expanded into digital pathology, brain imaging and medical AI.')}</p>
+        <p>${t('종양 주변의 면역세포와 미생물군을 연구하고, 디지털 병리영상과 MRI에서 질병의 경과와 관련된 특징을 찾습니다.', 'We study the links between tumors, immunity and microbial communities, and look for patterns in pathology slides and MRI scans that may help explain disease progression.')}</p>
         <a class="link" href="#people">${t('연구진 만나기','Meet our researchers')}${icon('arrow')}</a>
       </div>
       <img src="assets/lab.webp" alt="">
@@ -192,11 +193,16 @@ function people() {
   function list(group) {
     const pool=members.filter(m=>group==='all'||(group==='committee'?committee.includes(m):m.dept[0].includes('연구교수')));
     $('#faculty').innerHTML=pool.map(m=>{
+      const count=papers.filter(p=>team(p).includes(m.name)).length;
       const office=m===director?t('연구소장','Director'):committee.includes(m)?t('운영위원','Steering committee'):m.formerDirector?t('전임 소장','Former director'):'';
       return `<div class="person">
-        <div><b>${nameFor(m)}</b><span>${m.en?t(m.en,m.name):''}</span></div>
+        <div><b>${nameFor(m)}</b><span>${m.en?t(m.en,m.name):''}</span>${m.topics?`<small>${tx(m.topics)}</small>`:''}</div>
         <span>${tx(m.dept)}</span><em>${office}</em>
-        <div class="profiles">${m.profile?ext(m.profile,t('교수 소개','Profile')):''}${m===director?ext(center.hospital,t('병원 소개','Hospital')):''}</div>
+        <div class="profiles">${m.profile?ext(m.profile,t('교수 소개','Profile')):''}${m===director?ext(center.hospital,t('병원 소개','Hospital')):''}
+          ${m.portal?ext(m.portal,t('연구포털','KNU Research')):''}
+          ${m.orcid?ext('https://orcid.org/'+m.orcid,'ORCID'):''}
+          ${count?`<a class="faculty-count" href="${anchorFor(m.name)}">${t('논문 '+count+'건',count+' publications')} ${icon('arrow')}</a>`:''}
+        </div>
       </div>`;
     }).join('');
   }
@@ -210,54 +216,117 @@ function bindTabs(update){
   });
 }
 function research(detail){
-  const f=fields.find(x=>x.id===detail);
+  const f=fields.find(x=>x.id===(detail==='imaging'?'ai':detail));
   if(!f){
     page('research',`<div class="fields">${fields.map(x=>`<a href="#research/${x.id}" class="field-row">
       <img src="assets/${x.img}.webp" alt="">
       <div>${eyebrow(t(x.name[1],x.name[0]))}<h2>${tx(x.name)}</h2>
-      <p>${tx(x.question)}</p><span class="link">${t('연구 내용 보기','Explore research')} ${icon('arrow')}</span></div>
+      <p>${tx(x.question)}</p><div class="topic-count">${t('관련 논문 '+papers.filter(p=>p.tags.includes(x.id)).length+'건',perYear(papers.filter(p=>p.tags.includes(x.id))))}</div><span class="link">${t('연구 내용 보기','Explore research')} ${icon('arrow')}</span></div>
       </a>`).join('')}</div>`);return;
   }
+  const related=papers.filter(p=>p.tags.includes(f.id));
+  const group=members.filter(m=>related.some(p=>team(p).includes(m.name)));
   page('research',`<div class="tabs routes">${fields.map(x=>`<a href="#research/${x.id}" ${x===f?'aria-current="page"':''}>${tx(x.name)}</a>`).join('')}</div>
     <div class="intro"><div>${eyebrow(t(f.name[1],f.name[0]))}<h2>${tx(f.question)}</h2>
       <p>${tx(f.body)}</p><div class="keywords">${f.tags.join(' &nbsp; / &nbsp; ')}</div>
-      <a href="#people" class="link">${t('참여교수 보기','Meet our faculty')}${icon('arrow')}</a>
+      <div class="subject-members"><strong>${t('관련 논문 참여교수','Contributing faculty')}</strong>${group.map(m=>`<a href="${anchorFor(m.name,f.id)}">${nameFor(m)} ${icon('arrow')}</a>`).join('')}</div>
     </div><img alt="" src="assets/${f.img}.webp"></div>
-    <div class="subhead"><h2>${t('관련 논문','Related publications')}</h2>${more('publications')}</div>
-    <div class="papers">${papers.filter(p=>p[1].split(' ').includes(f.id)).map(paperRow).join('')}</div>`);
+    <div class="subhead"><h2>${t('관련 논문','Related publications')}</h2>${more('publications//'+f.id,t('전체 '+related.length+'건 보기','View all '+related.length))}</div>
+    <div class="papers">${related.slice(0,4).map(paperRow).join('')}</div>`);
 }
-const paperRow = ([year,subject,journal,author,title,doi,pmid]) => `
-<article class="paper">
-  <span>${year}</span><div><h3>${title}</h3>
-    <p>${author} et al. &nbsp; / &nbsp; <i>${journal}</i></p></div>
-  <div class="paper-links">${ext('https://doi.org/'+doi,'DOI')}${ext('https://pubmed.ncbi.nlm.nih.gov/'+pmid+'/','PubMed')}</div>
-</article>`;
-function publications() {
-  const years=[...new Set(papers.map(p=>p[0]))].sort((a,b)=>b-a);
-  const options=items=>items.map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
-  page('publications',`<h2>${t('연구 논문','Selected publications')}</h2>
-    <p class="lead">${t('저자 소속에 경북대학교 임상오믹스연구소를 표기한 논문을 선별했습니다.', 'Selected publications that list the Clinical Omics Center or Clinical Omics Institute at KNU as an author affiliation.')}</p>
-    <div class="filters">
-      <select id="year" aria-label="${t('출판 연도','Year')}"><option value="">${t('전체 연도','All years')}</option>${options(years.map(y=>[y,y]))}</select>
-      <select id="subject" aria-label="${t('연구 분야','Topic')}"><option value="">${t('전체 분야','All topics')}</option>${options(fields.map(f=>[f.id,tx(f.name)]))}<option value="clinical">${t('기타 임상연구','Other clinical research')}</option></select>
-      <label>${icon('search')}<input id="query" type="search" aria-label="${t('논문 검색','Search papers')}" placeholder="${t('논문명, 첫 저자, 학술지, DOI 검색','Title, first author, journal or DOI')}"></label>
-    </div><div class="result-count" aria-live="polite"></div><div id="results" class="papers"></div>`);
-  const redraw=()=>{
-    const term=$('#query').value.trim().toLowerCase(), year=$('#year').value, subject=$('#subject').value;
-    const found=papers.filter(p=>(!year||String(p[0])===year)&&(!subject||p[1].split(' ').includes(subject))&&p.join(' ').toLowerCase().includes(term));
-    $('.result-count').textContent=t('총 '+found.length+'편',found.length+' publication'+(found.length===1?'':'s'));
-    $('#results').innerHTML=found.map(paperRow).join('')||`<div class="empty"><p>${t('일치하는 논문이 없습니다.', 'No matching publications.')}</p><button class="link" id="reset">${t('검색 초기화','Reset filters')}</button></div>`;
-    if(!found.length)$('#reset').onclick=()=>{for(const selector of ['#query','#subject','#year'])$(selector).value='';redraw();$('#query').focus()};
-  };
-  $('.filters').oninput=redraw;
+
+const pubName = n=> nameFor(members.find(m=>m.name===n));
+const team = p=>[...p.direct,...p.others].sort((a,b)=>a.localeCompare(b,'ko'));
+const topicName = id=>tx(fields.find(f=>f.id===id)?.name || ['기타 의생명 연구','Other biomedical research']);
+const perYear = rows=> t(rows.length+'건',rows.length+(rows.length===1?' record':' records'));
+const anchorFor = (n,topic='')=> '#publications/'+encodeURIComponent(n)+(topic?'/'+topic:'');
+const authorLinks=names=>names.map(n=>`<a href="${anchorFor(n)}">${pubName(n)}</a>`).join(', ');
+const typeName = kind=>t(kind,({'종설':'Review','학술지 논문':'Journal article','논평':'Editorial'})[kind]);
+const paperRow = p=>{
+ const all=team(p), org=p.direct.length>0;
+ const label=p.first.map(escapeText).join(' &amp; ')+(p.first.length<p.authors.length?' et al.':'');
+ return `<article class="paper" id="paper-${p.id}">
+  <span>${p.y}</span><div>
+    <div class="paper-meta">${typeName(p.kind)}<span>/</span>${escapeText(p.journal)}</div>
+    <h3><a href="https://doi.org/${escapeText(p.doi)}" target="_blank" rel="noopener noreferrer">${escapeText(t(p.ko,p.title))}</a></h3>
+    ${english?'':`<p lang="en" class="paper-title">${escapeText(p.title)}</p>`}
+    <p class="author-line">${label} ${p.first.length>1?`<small>${t('공동 제1저자','Co-first authors')}</small>`:''}</p>
+    <p class="paper-members">${t('참여교수','Faculty')} &nbsp; ${authorLinks(all)}</p>
+    <details class="evidence"><summary>${org?t('저자와 연구소 소속 보기','Authors and affiliation'):t('공동저자만 연구소 소속 표기','Affiliation listed by other coauthors only')}</summary>
+      <p><b>${t('전체 저자','Authors')}</b> ${p.authors.map(escapeText).join(', ')}</p>
+      <p><b>${escapeText(p.form)}</b> ${p.affNames.map(escapeText).join(', ')}</p>
+      ${p.direct.length?`<p><b>${t('연구소 소속 표기 교수','Faculty listing this affiliation')}</b> ${p.direct.map(pubName).join(', ')}</p>`:''}
+      ${p.others.length?`<p><b>${t('다른 소속으로 참여한 교수','Faculty listing other affiliations')}</b> ${p.others.map(pubName).join(', ')}</p>`:''}
+      <p><b>DOI</b> ${escapeText(p.doi)}</p>
+    </details>
+  </div><div class="paper-links">${ext('https://doi.org/'+p.doi,'DOI')}${p.pmid?ext('https://pubmed.ncbi.nlm.nih.gov/'+p.pmid+'/','PubMed'):''}${p.knu?ext(p.knu,t('경북대','KNU')):''}</div>
+ </article>`;
+};
+function publications(detail,filters){
+  const years=[...new Set(papers.map(p=>p.y))].sort((a,b)=>b-a);
+  const options=items=>items.map(([key,label])=>`<option value="${escapeText(key)}">${escapeText(label)}</option>`).join('');
+  const peopleWithPapers=members.filter(m=>papers.some(p=>team(p).includes(m.name)));
+  page('publications',`<h2>${t('연구 논문','Publications')}</h2>
+    <p class="lead">${t('참여교수가 저자로 참여하고, 저자 한 명 이상이 경북대학교 임상오믹스연구소 소속을 밝힌 학술지 기록입니다. 논문별로 전체 저자와 연구소 소속을 확인할 수 있습니다.','Journal publications by participating faculty with at least one author listing the KNU Clinical Omics Center. Expand each record for author affiliations.')}</p>
+    <div class="paper-toolbar">
+      <div class="filters">
+        <select id="year" aria-label="${t('출판 연도','Year')}"><option value="">${t('전체 연도','All years')}</option>${options(years.map(y=>[y,y]))}</select>
+        <select id="subject" aria-label="${t('연구 분야','Topic')}"><option value="">${t('전체 분야','All topics')}</option>${options([...fields.map(f=>f.id),'clinical'].map(k=>[k,topicName(k)]))}</select>
+        <select id="facultyFilter" aria-label="${t('참여교수','Faculty')}"><option value="">${t('전체 교수','All faculty')}</option>${options(peopleWithPapers.map(m=>[m.name,nameFor(m)]))}</select>
+        <label>${icon('search')}<input id="query" type="search" aria-label="${t('논문 검색','Search papers')}" placeholder="${t('제목, 저자, 학술지, DOI, PMID','Title, author, journal, DOI or PMID')}"></label>
+      </div>
+      <div class="aff-filter"><label><input type="checkbox" id="directOnly">${t('참여교수 본인이 연구소 소속을 표기한 기록만','Only records where selected faculty list the center')}</label>
+        <button id="reset">${t('검색 초기화','Clear filters')}</button></div>
+    </div>
+    <div class="count-line"><div class="result-count" role="status"></div><small>${t('2026.12.15 기준 · 주제 중복 분류, 전체 건수는 중복 제외','As of 15 Dec 2026 · Topics overlap, records counted once')}</small></div>
+    <div id="results" class="papers"></div><div id="pageTurn"></div>`);
+  let name='';
+  try{name=decodeURIComponent(detail||'')}catch{}
+  const topic=location.hash.split('/')[2];
+  if(peopleWithPapers.some(m=>m.name===name))$('#facultyFilter').value=name;
+  if([...fields.map(f=>f.id),'clinical'].includes(topic))$('#subject').value=topic;
+  if(filters){
+    $('#year').value=filters.year;
+    $('#query').value=filters.query;
+    $('#directOnly').checked=filters.strict;
+    $('#facultyFilter').value=filters.person;
+    $('#subject').value=filters.subject;
+  }
+  let limit=10;
+  const fold=s=>s.normalize('NFKC').toLowerCase().replace(/[\s'’.,‐‑-]/g,'');
+  function redraw(){
+    const year=$('#year').value,sub=$('#subject').value,person=$('#facultyFilter').value,strict=$('#directOnly').checked;
+    const term=fold($('#query').value);
+    const found=papers.filter(p=>{
+      const names=team(p);
+      if(year && p.y!==Number(year) || sub && !p.tags.includes(sub))return false;
+      if(person && !names.includes(person) || strict && !(person?p.direct.includes(person):p.direct.length))return false;
+      return !term||fold([p.title,p.ko,p.journal,p.doi,p.pmid,p.kind,...p.authors,...names,...names.map(pubName),...(names.includes('박지영')?['Nora Jiyoung Park']:[])].join(' ')).includes(term);
+    });
+    const direct=found.filter(p=>person?p.direct.includes(person):p.direct.length).length;
+    $('.result-count').textContent=t('총 '+found.length+'건',perYear(found))+(strict?'':t('  ·  본인 소속 표기 '+direct+'건','  ·  '+direct+' with faculty affiliation'));
+    $('#results').innerHTML=found.slice(0,limit).map(paperRow).join('')||`<div class="empty"><p>${t('조건에 맞는 논문이 없습니다. 검색 조건을 변경해 보세요.','No matches. Try changing the filters.')}</p></div>`;
+    $('#pageTurn').innerHTML=found.length>limit?`<button id="loadMore" class="more">${t('논문 더 보기','Load more')} (${limit} / ${found.length}) ${icon('plus')}</button>`:'';
+    if($('#loadMore'))$('#loadMore').onclick=()=>{const next=found[limit];limit+=10;redraw();$('#paper-'+next.id+' h3 a')?.focus({preventScroll:true})};
+  }
+  function filterPapers(){
+    const person=$('#facultyFilter').value, topic=$('#subject').value;
+    const url=person||topic?anchorFor(person,topic):'#publications';
+    if(url!==location.hash)try{history.replaceState(null,'',url)}catch{}
+    limit=10;redraw();
+  }
+  $('.paper-toolbar').oninput=filterPapers;
+  $('#reset').onclick=()=>{for(const id of ['#query','#subject','#year','#facultyFilter'])$(id).value='';$('#directOnly').checked=false;filterPapers();$('#query').focus()};
   redraw();
 }
 function announcements(detail) {
   const n=news.find(a=>a.id===detail);
   if(n) {
+    const featured=papers.find(p=>p.id===n.paper);
     page('news',`<article class="story">
       <span>${tx(n.type)} &nbsp; / &nbsp; ${n.date}</span><h2>${tx(n.title)}</h2>
       <p>${tx(n.text)}</p>
+      ${featured?`<aside class="story-ref"><b>${escapeText(featured.journal)}</b><div lang="en">${escapeText(featured.title)}</div><div>${t('참여교수','Faculty')} &nbsp; ${authorLinks(team(featured))}</div></aside>`:''}
       ${n.url.startsWith('#')?`<a href="${n.url}" class="link">${tx(n.label)}${icon('arrow')}</a>`:ext(n.url,tx(n.label),'link')}
     </article><a class="cta" href="#news">${t('목록으로','Back to news')}</a>`);return;
   }
@@ -288,7 +357,7 @@ function contact() {
   };
 }
 const routes={home,about,people,research,publications,news:announcements,contact};
-function render(){
+function render(filters=null){
   const [key,detail] = location.hash.slice(1).split('/');
   const section=Object.hasOwn(routes,key)?key:'home';
   clearInterval(timer);timer=undefined;
@@ -296,7 +365,7 @@ function render(){
   $('#menu').close();
   frame(section);
   window.scrollTo(0,0);
-  routes[section](detail);
+  routes[section](detail,filters);
 }
 window.addEventListener('hashchange',()=>{render();$('#main').focus({preventScroll:true})});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)playback(false)});
