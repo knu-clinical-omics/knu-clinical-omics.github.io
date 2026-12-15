@@ -87,7 +87,8 @@ const slideData = [
   { img:'ai',top:'Publications', title:['데이터로 읽는 질병','Clinical data in focus'],
     text:['대사체와 약물 반응, 종양과 미생물군, 의료영상과 AI를 연구합니다.', 'Browse studies of metabolism, cancer, microbial communities and medical imaging.'],nav:'publications'}
 ];
-let slide=0, timer;
+const slideIntervalMs=5500;
+let slide=0, timer, autoplay=true;
 function showSlide() {
   const item=slideData[slide];
   const first=!slide;
@@ -102,11 +103,17 @@ function showSlide() {
   $('#position').textContent='0'+(slide+1);
   $('.track span').style.transform='translateX('+(slide*100)+'%)';
 }
-function playback(run) {
+function syncSlideTimer() {
   clearInterval(timer);
-  timer=run ? setInterval(()=>changeSlide(1),7500) : undefined;
+  timer=autoplay && !document.hidden && $('#play')
+    ? setInterval(()=>changeSlide(1),slideIntervalMs) : undefined;
+}
+function playback(run) {
+  autoplay=run;
+  syncSlideTimer();
   const btn=$('#play');
   if(btn) {
+    $('#slide').setAttribute('aria-live',run?'off':'polite');
     btn.innerHTML=icon(run?'pause':'play');
     btn.setAttribute('aria-label',run?t('자동 재생 정지','Pause slideshow'):t('자동 재생','Play slideshow'));
   }
@@ -120,7 +127,7 @@ function home() {
   <section class="hero" aria-label="${t('연구소 주요 내용','Center highlights')}" aria-roledescription="${t('슬라이드','carousel')}">
     ${slideData.map((s,i)=>`<img src="assets/${s.img}.webp" alt="" class="slide-img image-${i}" fetchpriority="${i?'low':'high'}">`).join('')}
     <div class="wrap hero-in">
-      <div id="slide" aria-live="polite"></div>
+      <div id="slide" aria-live="off"></div>
       <div class="slide-nav">
         <div class="progress"><b id="position">01</b><div class="track"><span></span></div><span>03</span></div>
         <button id="prev" aria-label="${t('이전 슬라이드','Previous slide')}">${icon('chevron')}</button>
@@ -144,10 +151,11 @@ function home() {
   </div></div>
   <div class="wrap home-contact"><h2>${t('공동연구에 관심이 있으신가요?', 'Interested in working with us?')}</h2>
     <a class="cta" href="#contact">${t('협력 문의','Contact us')} ${icon('arrow')}</a></div>`;
-  showSlide(); playback(false);
+  showSlide(); playback(autoplay);
   $('#prev').onclick=()=>{playback(false);changeSlide(-1)};
   $('#next').onclick=()=>{playback(false);changeSlide(1)};
-  $('#play').onclick=()=>playback(!timer);
+  $('#play').onclick=()=>playback(!autoplay);
+  $('#slide').onfocusin=e=>{if(e.target.matches(':focus-visible'))playback(false)};
   $('.scroll').onclick=()=>$('#areas').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   let start;
   $('.hero').addEventListener('touchstart',e=>{start=e.touches[0].clientX},{passive:true});
@@ -368,7 +376,7 @@ function render(filters=null){
   routes[section](detail,filters);
 }
 window.addEventListener('hashchange',()=>{render();$('#main').focus({preventScroll:true})});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)playback(false)});
+document.addEventListener('visibilitychange',syncSlideTimer);
 document.addEventListener('click',e=>{
   const a=e.target.closest('a');
   if(!a)return;
